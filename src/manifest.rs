@@ -424,8 +424,12 @@ mod tests {
     #[test]
     fn content_and_file_identity_are_independent() -> Result<()> {
         let sandbox = tempfile::tempdir()?;
-        let before = sandbox.path().join("before");
-        let after = sandbox.path().join("after");
+        let root = sandbox.path();
+        // On macOS, the system's temporary-directory path can pass through a symlink.
+        #[cfg(unix)]
+        let root = root.canonicalize()?;
+        let before = root.join("before");
+        let after = root.join("after");
         fs::create_dir(&before)?;
         fs::create_dir(&after)?;
         fs::write(before.join("copy"), b"same")?;
