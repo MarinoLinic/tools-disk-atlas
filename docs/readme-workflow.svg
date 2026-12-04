@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="284" viewBox="0 0 1120 284" role="img" aria-labelledby="title desc">
+<title id="title">Disk Atlas workflow</title>
+<desc id="desc">Read disk metadata: Allocation + logical size → Keep a saved index: Local snapshot cache → Review the evidence: Folders, apps and coverage → Open or export: No cleanup operation</desc>
+<rect width="1120" height="284" rx="16" fill="#edf7f5"/>
+<text x="32" y="44" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="700" fill="#397c80">Disk Atlas</text>
+<rect x="32" y="74" width="228" height="146" rx="12" fill="#ffffff" stroke="#397c80" stroke-opacity=".25"/>
+<circle cx="59" cy="104" r="14" fill="#397c80"/>
+<text x="59" y="109" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="14" fill="#fff">1</text>
+<text x="50" y="150" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="600" fill="#22313a">Read disk metadata</text>
+<text x="50" y="181" font-family="Arial,Helvetica,sans-serif" font-size="14" fill="#4e5e68">Allocation + logical size</text>
+<path d="M273 145h20m-7-6 7 6-7 6" stroke="#397c80" stroke-width="2" fill="none"/>
+<rect x="308" y="74" width="228" height="146" rx="12" fill="#ffffff" stroke="#397c80" stroke-opacity=".25"/>
+<circle cx="335" cy="104" r="14" fill="#397c80"/>
+<text x="335" y="109" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="14" fill="#fff">2</text>
+<text x="326" y="150" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="600" fill="#22313a">Keep a saved index</text>
+<text x="326" y="181" font-family="Arial,Helvetica,sans-serif" font-size="14" fill="#4e5e68">Local snapshot cache</text>
+<path d="M549 145h20m-7-6 7 6-7 6" stroke="#397c80" stroke-width="2" fill="none"/>
+<rect x="584" y="74" width="228" height="146" rx="12" fill="#ffffff" stroke="#397c80" stroke-opacity=".25"/>
+<circle cx="611" cy="104" r="14" fill="#397c80"/>
+<text x="611" y="109" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="14" fill="#fff">3</text>
+<text x="602" y="150" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="600" fill="#22313a">Review the evidence</text>
+<text x="602" y="181" font-family="Arial,Helvetica,sans-serif" font-size="14" fill="#4e5e68">Folders, apps and coverage</text>
+<path d="M825 145h20m-7-6 7 6-7 6" stroke="#397c80" stroke-width="2" fill="none"/>
+<rect x="860" y="74" width="228" height="146" rx="12" fill="#ffffff" stroke="#397c80" stroke-opacity=".25"/>
+<circle cx="887" cy="104" r="14" fill="#397c80"/>
+<text x="887" y="109" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="14" fill="#fff">4</text>
+<text x="878" y="150" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="600" fill="#22313a">Open or export</text>
+<text x="878" y="181" font-family="Arial,Helvetica,sans-serif" font-size="14" fill="#4e5e68">No cleanup operation</text>
+<text x="32" y="255" font-family="Arial,Helvetica,sans-serif" font-size="13" fill="#52636c">Workflow / architecture diagram</text>
+</svg>

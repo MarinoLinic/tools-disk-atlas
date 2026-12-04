@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="Disk Atlas">
+  <rect width="256" height="256" rx="52" fill="#1D3147"/>
+  <path d="M 118 45 A 83 83 0 0 0 45 118 H 80 A 49 49 0 0 1 118 80 Z" fill="#80DBD1"/>
+  <path d="M 138 45 A 83 83 0 0 1 211 118 H 176 A 49 49 0 0 0 138 80 Z" fill="#ABC4DD"/>
+  <path d="M 45 138 A 83 83 0 0 0 211 138 H 176 A 49 49 0 0 1 80 138 Z" fill="#459EAC"/>
+  <circle cx="128" cy="128" r="16" fill="#EFF7FF"/>
+</svg>

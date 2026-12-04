@@ -1,0 +1,24 @@
+bin/
+!/src/bin/
+obj/
+.vs/
+*.user
+*.cache
+*.snapshot.json*
+*.audit.json
+artifacts/
+reviews/
+
+# Private Disk Atlas data
+.local/
+/snapshot.json.gz
+/snapshot-before-rust.json.gz
+/review-candidates.json
+/app-inventory.json
+/folder-details.json
+/folder-details/
+/settings.json
+/history/
+/target/
+/Disk Atlas (Rust).lnk
+/Disk Atlas.lnk
