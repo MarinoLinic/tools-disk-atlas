@@ -87,4 +87,4 @@ cargo test --locked --lib
 cargo test --locked --no-default-features --lib
 ```
 
-Render the actual native UI with fictional data using **cargo run --locked --release -- --render-review PATH map**. Use **map-compact** and **history-compact** for the minimum window width, and **history-empty** for a range without measurements. Other scenarios are **inside**, **review**, **candidates**, **apps**, **history**, **settings**, **large-files**, **coverage**, **scope-search**, and **empty**. Use a new PNG path outside the checkout. The artwork and application source are available under the [MIT License](LICENSE).
+Render the actual native UI with fictional data using **cargo run --locked --release -- --render-review PATH map**. Use **map-compact** and **history-compact** for the minimum window width, and **history-empty** for a range without measurements. Other scenarios are **inside**, **review**, **candidates**, **apps**, **history**, **settings**, **large-files**, **coverage**, **scope-search**, and **empty**. Use a new PNG path outside the checkout. The artwork and application source are available under the [MITNC-1.0](LICENSE).
