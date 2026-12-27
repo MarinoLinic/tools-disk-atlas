@@ -76,14 +76,10 @@ fn configure(ctx: &egui::Context) {
 }
 
 pub fn open() -> Result<()> {
-    start(Workspace::local()?, false, false)
+    open_workbench(Workspace::local()?, false, false)
 }
 
 pub fn open_workbench(workspace: Workspace, read_only: bool, history: bool) -> Result<()> {
-    start(workspace, read_only, history)
-}
-
-fn start(workspace: Workspace, read_only: bool, history: bool) -> Result<()> {
     #[cfg(windows)]
     let _ownership = if read_only {
         None

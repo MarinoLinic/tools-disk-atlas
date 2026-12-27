@@ -134,11 +134,14 @@ pub(crate) fn read_optional<T: DeserializeOwned>(path: &Path) -> Result<Option<T
     ))
 }
 
-pub(crate) fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
-    let parent = path
-        .parent()
+fn output_parent(path: &Path) -> &Path {
+    path.parent()
         .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
+        .unwrap_or_else(|| Path::new("."))
+}
+
+pub(crate) fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
+    let parent = output_parent(path);
     fs::create_dir_all(parent)?;
     let mut file = tempfile::NamedTempFile::new_in(parent)?;
     serde_json::to_writer_pretty(file.as_file_mut(), value)?;
@@ -232,10 +235,7 @@ pub fn export_snapshot(path: &Path, snapshot: &Snapshot) -> Result<()> {
 }
 
 fn stage_snapshot(path: &Path, snapshot: &Snapshot) -> Result<tempfile::NamedTempFile> {
-    let parent = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
+    let parent = output_parent(path);
     let mut temp = tempfile::NamedTempFile::new_in(parent)?;
     if path.extension().is_some_and(|extension| extension == "gz") {
         let mut writer = GzEncoder::new(BufWriter::new(temp.as_file_mut()), Compression::fast());
@@ -578,10 +578,7 @@ pub fn report(index: &Index, reviews: &[ReviewedCandidate], details: &[FolderDet
 }
 
 pub fn save_report(path: &Path, text: &str) -> Result<()> {
-    let parent = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
+    let parent = output_parent(path);
     let mut temp = tempfile::NamedTempFile::new_in(parent)?;
     temp.write_all(text.as_bytes())?;
     temp.as_file().sync_all()?;
