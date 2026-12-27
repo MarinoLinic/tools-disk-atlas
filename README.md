@@ -62,13 +62,15 @@ import-audit old-audit.json imported-snapshot.json.gz
 
 **workspace-summary** returns counts and freshness. **inspect**, **review**, **history** and **scan** emit JSON. **report** uses the current saved index and includes reviewed purpose and preservation details. **import-audit** converts the older directory summary to a separate incomplete snapshot. Use new paths for exports.
 
-**manifest** inventories a folder by case-sensitive relative path. Save the JSON outside that folder. The default uses metadata, including logical bytes, filesystem-reported allocated bytes when available, modification time and file identity. **--sha256** explicitly reads resident files for content verification. Both modes skip links, junctions, offline items and cloud reparse points, including any subtree they conceal.
+**manifest** inventories a folder by case-sensitive relative path. Save the JSON outside that folder. Capture stops with an incomplete manifest error if a name cannot be represented in Unicode or two entries would share a key. The default uses metadata, including logical bytes, filesystem-reported allocated bytes when available, modification time and file identity. **--sha256** explicitly reads resident files for content verification. Both modes skip links, junctions, offline items and cloud reparse points, including any subtree they conceal.
 
 **compare** accepts a baseline manifest and a folder or later manifest. A live folder inherits the baseline's hash mode. **-o** saves the full report to a new path and prints the counts. Without **-o**, the report goes to stdout. **verified_match** means the primary file data had matching SHA-256 digests. **metadata_match** means the size and modification time matched. **metadata_changed** flags a timestamp difference without resolving content.
 
 File identity is independent of content. Use fresh captures on the same computer when checking for hardlinks. **shared_file_id** means the recorded IDs agree, and **different_file_ids** identifies separate file objects. Filesystems can reuse IDs after deletion. **skipped** includes unreadable entries and paths hidden behind excluded subtrees. Allocation is per file object and should be counted once per shared identity. The report gives point-in-time observations and preserves the sources. [Windows file identity documentation](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/ns-fileapi-by_handle_file_information#remarks)
 
 Windows history controls also accept **--history-status**, **--history-start** and **--history-stop**. Use an isolated **DISK_ATLAS_DATA_DIR** during development. Source previews read an existing workspace with **--review --review-data DIRECTORY**, leaving its files untouched.
+
+With collection stopped, **--history-seed SNAPSHOT** imports baseline folder measurements and adds saved samples only when there was no existing sample collection. If interrupted, retry with the same snapshot and scopes. Disk Atlas checks the pending import against the monthly files, appends missing records and marks completion in **seed.json** after verification.
 
 ## Local data and compatibility
 

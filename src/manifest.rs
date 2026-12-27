@@ -49,13 +49,14 @@ impl Entry {
     }
 }
 
-fn name(root: &Path, path: &Path) -> String {
-    path.strip_prefix(root)
-        .expect("manifest path is inside its root")
+fn name(root: &Path, path: &Path) -> Result<String> {
+    let relative = path.strip_prefix(root)?;
+    let parts = relative
         .components()
-        .map(|part| part.as_os_str().to_string_lossy())
-        .collect::<Vec<_>>()
-        .join("/")
+        .map(|part| part.as_os_str().to_str())
+        .collect::<Option<Vec<_>>>()
+        .with_context(|| format!("Incomplete manifest: path is not valid Unicode: {relative:?}"))?;
+    Ok(parts.join("/"))
 }
 
 #[cfg(windows)]
@@ -220,6 +221,9 @@ fn safe_root(path: &Path) -> Result<PathBuf> {
 
 pub fn capture(path: &Path, sha256: bool) -> Result<Manifest> {
     let root = safe_root(path)?;
+    let root_name = root
+        .to_str()
+        .context("Incomplete manifest: root is not valid Unicode")?;
     let mut entries = BTreeMap::new();
     let mut pending = vec![root.clone()];
     let captured_at_utc = Utc::now();
@@ -234,7 +238,7 @@ pub fn capture(path: &Path, sha256: bool) -> Result<Manifest> {
         }) {
             Ok(list) => list,
             Err(error) => {
-                entries.insert(name(&root, &folder), Entry::skipped(error, true));
+                entries.insert(name(&root, &folder)?, Entry::skipped(error, true));
                 continue;
             }
         };
@@ -242,11 +246,15 @@ pub fn capture(path: &Path, sha256: bool) -> Result<Manifest> {
             let item = match item {
                 Ok(item) => item,
                 Err(error) => {
-                    entries.insert(name(&root, &folder), Entry::skipped(error, true));
+                    entries.insert(name(&root, &folder)?, Entry::skipped(error, true));
                     continue;
                 }
             };
             let path = item.path();
+            let key = name(&root, &path)?;
+            let std::collections::btree_map::Entry::Vacant(slot) = entries.entry(key) else {
+                anyhow::bail!("Incomplete manifest: duplicate path {path:?}");
+            };
             let entry = match item.metadata() {
                 Ok(metadata) if crate::skip(&metadata) => {
                     Entry::skipped("Link, reparse point or offline item", true)
@@ -260,12 +268,12 @@ pub fn capture(path: &Path, sha256: bool) -> Result<Manifest> {
                 Ok(_) => Entry::skipped("Unsupported file type", false),
                 Err(error) => Entry::skipped(error, true),
             };
-            entries.insert(name(&root, &path), entry);
+            slot.insert(entry);
         }
     }
     Ok(Manifest {
         schema_version: 1,
-        root: crate::display_windows_path(&root.to_string_lossy()).into_owned(),
+        root: crate::display_windows_path(root_name).into_owned(),
         captured_at_utc,
         sha256,
         entries,
@@ -420,6 +428,22 @@ pub fn compare<'a>(before: &'a Manifest, after: &'a Manifest) -> Comparison<'a> 
 #[cfg(all(test, any(windows, unix)))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unrepresentable_name_cannot_shadow_a_replacement_character() -> Result<()> {
+        let sandbox = tempfile::tempdir()?;
+        let root = sandbox.path().canonicalize()?;
+        fs::write(root.join("\u{fffd}"), b"valid")?;
+        #[cfg(unix)]
+        let invalid = <std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(vec![0xff]);
+        #[cfg(windows)]
+        let invalid =
+            <std::ffi::OsString as std::os::windows::ffi::OsStringExt>::from_wide(&[0xd800]);
+        fs::write(root.join(invalid), b"other")?;
+        let error = capture(&root, false).unwrap_err();
+        assert!(error.to_string().contains("Incomplete manifest"));
+        Ok(())
+    }
 
     #[test]
     fn content_and_file_identity_are_independent() -> Result<()> {

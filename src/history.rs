@@ -22,7 +22,7 @@ const MAX_LINE: u64 = 1024 * 1024;
 const MAX_MONTH_LINES: usize = 250_000;
 const MAX_GROUPS: usize = 4096;
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "PascalCase")]
 pub struct Sample {
     pub at_utc: DateTime<Utc>,
@@ -38,7 +38,7 @@ pub struct Sample {
     pub awake_ms: Option<u64>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "PascalCase")]
 pub struct Observation {
     pub at_utc: DateTime<Utc>,
@@ -55,7 +55,7 @@ pub struct Observation {
     pub largest: Vec<FileExample>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "PascalCase")]
 pub struct FileExample {
     pub path: String,
@@ -471,6 +471,53 @@ fn reduce(samples: Vec<Sample>, span: Duration) -> Vec<Sample> {
         start = end;
     }
     selected
+}
+
+// The seed writer holds the collector lock. Reconcile exact rows, including a write
+// that reached disk immediately before an interrupted import.
+#[cfg(windows)]
+pub(crate) fn import_rows<T: Serialize + DeserializeOwned + Eq + std::hash::Hash>(
+    directory: &Path,
+    kind: &str,
+    rows: &[T],
+    at: impl Fn(&T) -> DateTime<Utc>,
+) -> Result<()> {
+    let month = |row: &T| (at(row).year(), at(row).month());
+    for batch in rows.chunk_by(|a, b| month(a) == month(b)) {
+        let date = at(&batch[0]);
+        let missing = || -> Result<_> {
+            let mut remaining: std::collections::HashSet<_> = batch.iter().collect();
+            let mut stats = ReaderStatus::default();
+            // stream visits the entire month without display filtering or downsampling.
+            stream(
+                directory,
+                kind,
+                date,
+                date,
+                &AtomicBool::new(false),
+                &mut stats,
+                |row: T| {
+                    remaining.remove(&row);
+                },
+            )?;
+            ensure!(
+                !stats.limited,
+                "History month exceeds import verification limits"
+            );
+            Ok(remaining)
+        };
+        let remaining = missing()?;
+        if !remaining.is_empty() {
+            for row in batch.iter().filter(|row| remaining.contains(*row)) {
+                append(directory, kind, at(row), row)?;
+            }
+            ensure!(
+                missing()?.is_empty(),
+                "Incomplete history import for {kind}"
+            );
+        }
+    }
+    Ok(())
 }
 
 // The caller must own the history writer lock. Preserve torn tails as separate lines.

@@ -831,6 +831,34 @@ pub fn set_startup(enabled: bool, executable: &Path) -> Result<()> {
     Ok(())
 }
 
+#[derive(serde::Deserialize, serde::Serialize, PartialEq)]
+#[serde(rename_all = "PascalCase")]
+struct SeedPlan {
+    verified_at_utc: Option<DateTime<Utc>>,
+    plan: String,
+    import_samples: bool,
+    records_sha256: String,
+}
+
+fn has_sample_files(directory: &Path) -> Result<bool> {
+    let mut found = false;
+    for entry in fs::read_dir(directory)? {
+        let entry = entry?;
+        if entry
+            .file_name()
+            .to_str()
+            .is_some_and(|name| name.starts_with("samples-") && name.ends_with(".jsonl"))
+        {
+            ensure!(
+                entry.file_type()?.is_file(),
+                "Expected a history sample file"
+            );
+            found = true;
+        }
+    }
+    Ok(found)
+}
+
 fn seed(directory: &Path, index: &crate::Index, config: &Config) -> Result<()> {
     let mark = directory.join("seed.json");
     if mark.try_exists()? {
@@ -845,28 +873,28 @@ fn seed(directory: &Path, index: &crate::Index, config: &Config) -> Result<()> {
         "Stop tracking before importing historical measurements"
     );
     let _claim = Claim(claim);
-    let already_has_samples =
-        fs::read_dir(directory)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .any(|entry| {
-                entry
-                    .file_name()
-                    .to_str()
-                    .is_some_and(|name| name.starts_with("samples-") && name.ends_with(".jsonl"))
-            });
+    if mark.try_exists()? {
+        return Ok(());
+    }
+    fs::create_dir_all(directory)?;
+    let pending = directory.join("seed.pending.json");
+    let previous = read_optional::<SeedPlan>(&pending)?;
+    let import_samples = match &previous {
+        Some(plan) => plan.import_samples,
+        None => !has_sample_files(directory)?,
+    };
     let snapshot = &index.snapshot;
-    if !already_has_samples {
-        let mut samples = snapshot.history.clone();
+    let mut samples = Vec::new();
+    if import_samples {
+        samples = snapshot.history.clone();
         samples.sort_by_key(|sample| sample.at_utc);
         samples.dedup_by_key(|sample| sample.at_utc);
-        for mut sample in samples {
+        for sample in &mut samples {
             sample.pagefile = sample.pagefile.filter(|&bytes| bytes > 0);
             sample.note = "Imported from saved Disk Atlas samples".into();
-            history::append(directory, "samples", sample.at_utc, &sample)?;
         }
     }
+    let mut folders = Vec::new();
     if let Some(at_utc) = snapshot.verified_at_utc.or(snapshot.captured_at_utc) {
         for scope in &config.scopes {
             let Some(id) = index.row(&scope.path) else {
@@ -899,15 +927,28 @@ fn seed(directory: &Path, index: &crate::Index, config: &Config) -> Result<()> {
                 note: "Imported baseline; subfolders with separate rows are excluded".into(),
                 largest: Vec::new(),
             };
-            history::append(directory, "folders", at_utc, &record)?;
+            folders.push(record);
         }
     }
-    write_json(
-        &mark,
-        &serde_json::json!({
-            "VerifiedAtUtc": snapshot.verified_at_utc, "Plan": config.plan
-        }),
-    )
+    let mut hash = Sha256::new();
+    serde_json::to_writer(&mut hash, &(&samples, &folders))?;
+    let plan = SeedPlan {
+        verified_at_utc: snapshot.verified_at_utc,
+        plan: config.plan.clone(),
+        import_samples,
+        records_sha256: format!("{:x}", hash.finalize()),
+    };
+    if let Some(previous) = previous {
+        ensure!(
+            previous == plan,
+            "Retry the pending history import with the original snapshot and scopes"
+        );
+    } else {
+        write_json(&pending, &plan)?;
+    }
+    history::import_rows(directory, "samples", &samples, |row| row.at_utc)?;
+    history::import_rows(directory, "folders", &folders, |row| row.at_utc)?;
+    fs::rename(pending, mark).context("Mark the verified history import complete")
 }
 pub fn enable(workspace: &Workspace, executable: &Path) -> Result<()> {
     let directory = workspace.history_path();
@@ -963,6 +1004,76 @@ pub fn fixture(root: &Path, sample_seconds: u64) -> Result<Config> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn seed_fixture(workspace: &Workspace) -> Result<(crate::Index, Config)> {
+        let config = fixture(workspace.directory(), 1)?;
+        let root = &config.scopes[0].path;
+        let snapshot = serde_json::from_value(serde_json::json!({
+            "Schema": 1, "Root": root, "CapturedAtUtc": "2026-12-01T00:00:00Z",
+            "Folders": [{"Path": root, "Allocated": 7, "Logical": 7, "Files": 1, "Errors": 0}],
+            "History": [
+                {"AtUtc":"2026-11-30T23:59:00Z","Free":1,"Total":9,"AvailableMemory":3,"Pagefile":0},
+                {"AtUtc":"2026-12-01T00:00:00Z","Free":2,"Total":9,"AvailableMemory":3,"Pagefile":4}
+            ]
+        }))?;
+        Ok((crate::Index::new(snapshot)?, config))
+    }
+
+    #[test]
+    fn retry_restores_missing_samples_without_repeating_completed_rows() -> Result<()> {
+        let scratch = tempfile::tempdir()?;
+        let workspace = Workspace::new(scratch.path().to_owned())?;
+        let directory = workspace.history_path();
+        let (mut index, config) = seed_fixture(&workspace)?;
+        let blocked = directory.join("folders-2026-12.jsonl");
+        fs::create_dir_all(&blocked)?;
+        assert!(seed(&directory, &index, &config).is_err());
+        assert!(!directory.join("seed.json").exists());
+        let november = directory.join("samples-2026-11.jsonl");
+        let december = directory.join("samples-2026-12.jsonl");
+        let original = fs::read(&november)?;
+        let expected = fs::read(&december)?;
+        // Simulate a retry with only the first month durable.
+        fs::rename(&december, directory.join("saved-month"))?;
+        fs::rename(&blocked, directory.join("unblocked"))?;
+        index.snapshot.history[1].free += 1;
+        assert!(seed(&directory, &index, &config).is_err());
+        assert!(!directory.join("seed.json").exists());
+        index.snapshot.history[1].free -= 1;
+        seed(&directory, &index, &config)?;
+        assert_eq!(fs::read(november)?, original);
+        assert_eq!(fs::read(december)?, expected);
+        assert_eq!(fs::read_to_string(blocked)?.lines().count(), 1);
+        assert!(directory.join("seed.json").is_file());
+        Ok(())
+    }
+
+    #[test]
+    fn explicit_seed_preserves_existing_collection_with_unreadable_default_index() -> Result<()> {
+        let scratch = tempfile::tempdir()?;
+        let workspace = Workspace::new(scratch.path().to_owned())?;
+        let directory = workspace.history_path();
+        let (index, config) = seed_fixture(&workspace)?;
+        let source = scratch.path().join("source.json");
+        write_json(&source, &index.snapshot)?;
+        write_json(&directory.join("config.json"), &config)?;
+        fs::write(workspace.snapshot_path(), b"broken")?;
+        let sample = &index.snapshot.history[0];
+        history::append(&directory, "samples", sample.at_utc, sample)?;
+        let november = directory.join("samples-2026-11.jsonl");
+        let original = fs::read(&november)?;
+        dispatch(
+            OsStr::new("--history-seed"),
+            &[source.into_os_string()],
+            &workspace,
+            None,
+        )?;
+        assert_eq!(fs::read(november)?, original);
+        assert!(!directory.join("samples-2026-12.jsonl").exists());
+        assert!(directory.join("folders-2026-12.jsonl").is_file());
+        assert!(directory.join("seed.json").is_file());
+        Ok(())
+    }
 
     #[test]
     fn collector_keeps_original_workspace_claim_and_bounded_probes() -> Result<()> {
@@ -1098,7 +1209,10 @@ pub fn dispatch(
         ensure!(args.len() == 1, "Use --history-seed SNAPSHOT");
         let index = crate::Index::open(Path::new(&args[0]))?;
         let directory = workspace.history_path();
-        let mut value = config(&directory)?.unwrap_or(create_config(workspace)?);
+        let mut value = match config(&directory)? {
+            Some(value) => value,
+            None => create_config(workspace)?,
+        };
         validate(&mut value)?;
         seed(&directory, &index, &value)?;
     } else if command == "--history-status" {
