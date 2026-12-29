@@ -160,9 +160,11 @@ pub fn read(
 ) -> Result<History> {
     let span = to - from;
     validate_range(from, to)?;
-    let mut report = History::default();
-    // Status is optional and may be changing while the separate collector is running.
-    report.collector = read_optional(&directory.join("status.json")).ok().flatten();
+    let mut report = History {
+        // Status is optional and may be changing while the separate collector is running.
+        collector: read_optional(&directory.join("status.json")).ok().flatten(),
+        ..Default::default()
+    };
     let mut stats = ReaderStatus::default();
     let mut samples = Vec::<Sample>::new();
     stream(
@@ -538,7 +540,7 @@ pub(crate) fn append<T: Serialize>(
         file.seek(SeekFrom::End(-1))?;
         let mut last = [0];
         file.read_exact(&mut last)?;
-        last != [b'\n']
+        last != *b"\n"
     } else {
         false
     };

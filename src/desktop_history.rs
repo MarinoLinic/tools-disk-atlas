@@ -997,11 +997,10 @@ impl Controls {
                 if ui
                     .checkbox(&mut self.sign_in, "Start with Windows")
                     .changed()
+                    && let Err(error) = service::set_startup(self.sign_in, &executable)
                 {
-                    if let Err(error) = service::set_startup(self.sign_in, &executable) {
-                        *message = format!("{error:#}");
-                        self.checking = false;
-                    }
+                    *message = format!("{error:#}");
+                    self.checking = false;
                 }
             });
             if self.worker.is_some() {

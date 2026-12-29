@@ -466,7 +466,7 @@ pub fn changes(root: &Path, checkpoint: &Checkpoint, canceled: &AtomicBool) -> R
                 ensure!(
                     name_len == 0
                         || (name_offset >= 60
-                            && name_len % 2 == 0
+                            && name_len.is_multiple_of(2)
                             && name_offset + name_len <= len),
                     "The change journal returned an invalid filename"
                 );
@@ -474,7 +474,9 @@ pub fn changes(root: &Path, checkpoint: &Checkpoint, canceled: &AtomicBool) -> R
                     None
                 } else {
                     let name: Vec<_> = record[name_offset..name_offset + name_len]
-                        .chunks_exact(2)
+                        .as_chunks::<2>()
+                        .0
+                        .iter()
                         .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
                         .collect();
                     let name = String::from_utf16_lossy(&name);

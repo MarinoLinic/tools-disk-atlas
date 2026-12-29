@@ -22,6 +22,13 @@ permissions:
   contents: read
 
 jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: rustup toolchain install stable --profile minimal --component rustfmt
+      - run: cargo +stable fmt --all --check
+
   source:
     strategy:
       fail-fast: false
@@ -33,7 +40,7 @@ jobs:
       - name: Install Linux build libraries
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev pkg-config
-      - run: rustup toolchain install stable --profile minimal
-      - run: cargo +stable check --locked --all-targets
+      - run: rustup toolchain install stable --profile minimal --component clippy
+      - run: cargo +stable clippy --locked --all-targets -- -D warnings
       - run: cargo +stable test --locked --no-default-features --lib
         if: ${{ hashFiles('src/lib.rs') != '' }}

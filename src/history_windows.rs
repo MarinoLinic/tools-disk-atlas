@@ -1002,6 +1002,7 @@ pub fn fixture(root: &Path, sample_seconds: u64) -> Result<Config> {
 }
 
 #[cfg(test)]
+#[allow(clippy::items_after_test_module)]
 mod tests {
     use super::*;
 
@@ -1133,7 +1134,7 @@ pub fn dispatch(
     };
     if command == "--collector" {
         ensure!(
-            args.len() % 2 == 0
+            args.len().is_multiple_of(2)
                 && args.iter().step_by(2).all(|arg| [
                     "--history-data",
                     "--history-root",
